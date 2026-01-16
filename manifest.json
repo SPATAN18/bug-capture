@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Bug Capture MVP",
+  "version": "0.1.0",
+  "description": "Record user actions and export an HTML guide.",
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "scripting",
+    "sidePanel",
+    "downloads",
+    "offscreen"
+  ],
+  "action": {
+    "default_title": "Bug Capture",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "service_worker.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  }
+}
