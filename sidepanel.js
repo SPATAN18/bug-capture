@@ -2,18 +2,14 @@ const statusEl = document.getElementById("status");
 const stepsEl = document.getElementById("steps");
 const stopBtn = document.getElementById("stopBtn");
 
-// Track rendered step IDs to avoid re-rendering existing steps
 let renderedStepIds = new Set();
 
 stopBtn.addEventListener("click", async () => {
   stopBtn.disabled = true;
   statusEl.textContent = "Stopping...";
 
-  // Collect all current titles from the DOM before stopping
   const titleOverrides = {};
-  const stepItems = stepsEl.querySelectorAll(".step-item");
-  
-  stepItems.forEach((li) => {
+  stepsEl.querySelectorAll(".step-item").forEach((li) => {
     const stepId = parseInt(li.dataset.stepId, 10);
     const input = li.querySelector(".step-title-input");
     if (input && !isNaN(stepId)) {
@@ -24,8 +20,7 @@ stopBtn.addEventListener("click", async () => {
     }
   });
 
-  // Send stop-recording with all title overrides included
-  await chrome.runtime.sendMessage({ 
+  await chrome.runtime.sendMessage({
     type: "stop-recording",
     titleOverrides
   });
@@ -78,14 +73,12 @@ function createStepElement(step) {
     li.appendChild(image);
   }
 
-  // Delete step
   deleteBtn.addEventListener("click", () => {
     if (confirm("Delete this step?")) {
       chrome.runtime.sendMessage({ type: "delete-step", stepId: step.id });
     }
   });
 
-  // Drag and drop events
   li.addEventListener("dragstart", (e) => {
     draggedItem = li;
     li.classList.add("dragging");
@@ -94,11 +87,10 @@ function createStepElement(step) {
 
   li.addEventListener("dragend", () => {
     li.classList.remove("dragging");
-    stepsEl.querySelectorAll(".step-item").forEach(s => s.classList.remove("drag-over"));
+    stepsEl.querySelectorAll(".step-item").forEach((s) => s.classList.remove("drag-over"));
     draggedItem = null;
-    // Send new order to service worker
-    const newOrder = Array.from(stepsEl.querySelectorAll(".step-item")).map(
-      item => parseInt(item.dataset.stepId, 10)
+    const newOrder = Array.from(stepsEl.querySelectorAll(".step-item")).map((item) =>
+      parseInt(item.dataset.stepId, 10)
     );
     chrome.runtime.sendMessage({ type: "reorder-steps", order: newOrder });
   });
@@ -136,7 +128,6 @@ function createStepElement(step) {
 function renderSteps(steps) {
   const currentStepIds = new Set(steps.map((s) => s.id));
 
-  // Remove deleted steps from DOM
   stepsEl.querySelectorAll(".step-item").forEach((li) => {
     const stepId = parseInt(li.dataset.stepId, 10);
     if (!currentStepIds.has(stepId)) {
@@ -145,7 +136,6 @@ function renderSteps(steps) {
     }
   });
 
-  // Add new steps (append only, don't re-render existing)
   steps.forEach((step) => {
     if (!renderedStepIds.has(step.id)) {
       const li = createStepElement(step);
@@ -160,7 +150,6 @@ function updateState(state) {
   statusEl.textContent = state.recording ? "Recording" : "Idle";
   stopBtn.disabled = !state.recording;
 
-  // Reset rendered steps when not recording (new session)
   if (!state.recording && (!state.steps || state.steps.length === 0)) {
     stepsEl.innerHTML = "";
     renderedStepIds = new Set();

@@ -190,7 +190,6 @@ async function stopRecording(titleOverrides) {
     }
   }
 
-  // Create export steps with title overrides applied directly
   const exportSteps = steps.map((step) => {
     const overrideTitle = titleOverrides?.[String(step.id)];
     if (overrideTitle) {
@@ -229,41 +228,63 @@ async function injectContentScript(tabId) {
 
 async function exportHtml(exportSteps) {
   const title = "Bug Capture Guide";
-  const listItems = exportSteps
-    .map((step, index) => {
-      const safeTitle = step.title.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-      return `
-      <li class="step" draggable="true">
-        <div class="step-header">
-          <span class="drag-handle" title="Drag to reorder">&#9776;</span>
-          <span class="step-number">Step ${index + 1}:</span>
-          <input type="text" class="step-title" value="${safeTitle}" title="Click to edit">
-          <button class="delete-btn" type="button" title="Delete step">&times;</button>
-        </div>
-        <p class="meta">${new Date(step.ts).toLocaleString()}</p>
-        <img src="${step.imageDataUrl}" alt="${safeTitle}">
-      </li>`;
-    })
-    .join("");
 
-  const html = `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${title}</title>
-  <style>
-    body { font-family: "Source Sans 3", "Segoe UI", sans-serif; margin: 32px; color: #1e1c19; background: #faf7f1; }
-    h1 { margin-bottom: 24px; }
-    ol { padding-left: 20px; display: grid; gap: 24px; list-style: none; counter-reset: step-counter; }
-    .step { background: #fff; border: 1px solid #e4dccd; border-radius: 12px; padding: 16px; cursor: grab; }
-    .step:active { cursor: grabbing; }
-    .step.dragging { opacity: 0.5; }
-    .step.drag-over { border-color: #c4a87c; box-shadow: 0 0 0 2px rgba(196, 168, 124, 0.3); }
-    .step-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-    .drag-handle { cursor: grab; color: #a09080; font-size: 16px; padding: 4px; user-select: none; }
-    .drag-handle:hover { color: #6a645c; }
-    .step-number { color: #6a645c; font-weight: 600; font-size: 18px; white-space: nowrap; }
+  const exportCss = `
+    body {
+      font-family: "Source Sans 3", "Segoe UI", sans-serif;
+      margin: 32px;
+      color: #1e1c19;
+      background: #faf7f1;
+    }
+    h1 {
+      margin-bottom: 24px;
+    }
+    ol {
+      padding-left: 20px;
+      display: grid;
+      gap: 24px;
+      list-style: none;
+      counter-reset: step-counter;
+    }
+    .step {
+      background: #fff;
+      border: 1px solid #e4dccd;
+      border-radius: 12px;
+      padding: 16px;
+      cursor: grab;
+    }
+    .step:active {
+      cursor: grabbing;
+    }
+    .step.dragging {
+      opacity: 0.5;
+    }
+    .step.drag-over {
+      border-color: #c4a87c;
+      box-shadow: 0 0 0 2px rgba(196, 168, 124, 0.3);
+    }
+    .step-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .drag-handle {
+      cursor: grab;
+      color: #a09080;
+      font-size: 16px;
+      padding: 4px;
+      user-select: none;
+    }
+    .drag-handle:hover {
+      color: #6a645c;
+    }
+    .step-number {
+      color: #6a645c;
+      font-weight: 600;
+      font-size: 18px;
+      white-space: nowrap;
+    }
     .step-title {
       flex: 1;
       font-size: 18px;
@@ -275,8 +296,14 @@ async function exportHtml(exportSteps) {
       background: #fff;
       color: #1e1c19;
     }
-    .step-title:hover { border-color: #c4a87c; }
-    .step-title:focus { outline: none; border-color: #c4a87c; box-shadow: 0 0 0 2px rgba(196, 168, 124, 0.2); }
+    .step-title:hover {
+      border-color: #c4a87c;
+    }
+    .step-title:focus {
+      outline: none;
+      border-color: #c4a87c;
+      box-shadow: 0 0 0 2px rgba(196, 168, 124, 0.2);
+    }
     .delete-btn {
       background: #fee2e2;
       color: #dc2626;
@@ -291,17 +318,30 @@ async function exportHtml(exportSteps) {
       justify-content: center;
       flex-shrink: 0;
     }
-    .delete-btn:hover { background: #fecaca; border-color: #f87171; }
-    .meta { color: #6a645c; font-size: 12px; margin-bottom: 8px; }
-    img { width: 100%; max-width: 900px; border-radius: 10px; border: 1px solid #ece3d3; }
-    .empty-message { text-align: center; color: #6a645c; padding: 40px; font-style: italic; }
-  </style>
-</head>
-<body>
-  <h1>${title}</h1>
-  <ol id="steps-list">${listItems}
-  </ol>
-  <script>
+    .delete-btn:hover {
+      background: #fecaca;
+      border-color: #f87171;
+    }
+    .meta {
+      color: #6a645c;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+    img {
+      width: 100%;
+      max-width: 900px;
+      border-radius: 10px;
+      border: 1px solid #ece3d3;
+    }
+    .empty-message {
+      text-align: center;
+      color: #6a645c;
+      padding: 40px;
+      font-style: italic;
+    }
+  `;
+
+  const exportJs = `
     function renumberSteps() {
       document.querySelectorAll('.step').forEach((step, index) => {
         const numberSpan = step.querySelector('.step-number');
@@ -342,7 +382,6 @@ async function exportHtml(exportSteps) {
       });
     });
 
-    // Drag and drop reordering
     let draggedItem = null;
 
     document.querySelectorAll('.step').forEach(step => {
@@ -387,7 +426,38 @@ async function exportHtml(exportSteps) {
         }
       });
     });
-  </script>
+  `;
+
+  const listItems = exportSteps
+    .map((step, index) => {
+      const safeTitle = step.title.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      return `
+      <li class="step" draggable="true">
+        <div class="step-header">
+          <span class="drag-handle" title="Drag to reorder">&#9776;</span>
+          <span class="step-number">Step ${index + 1}:</span>
+          <input type="text" class="step-title" value="${safeTitle}" title="Click to edit">
+          <button class="delete-btn" type="button" title="Delete step">&times;</button>
+        </div>
+        <p class="meta">${new Date(step.ts).toLocaleString()}</p>
+        <img src="${step.imageDataUrl}" alt="${safeTitle}">
+      </li>`;
+    })
+    .join("");
+
+  const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title}</title>
+  <style>${exportCss}</style>
+</head>
+<body>
+  <h1>${title}</h1>
+  <ol id="steps-list">${listItems}
+  </ol>
+  <script>${exportJs}</script>
 </body>
 </html>`;
 
