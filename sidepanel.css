@@ -67,10 +67,94 @@ h2 {
   padding: 8px;
   display: grid;
   gap: 4px;
+  cursor: grab;
 }
 
-.step-title {
+.step-item:active {
+  cursor: grabbing;
+}
+
+.step-item.dragging {
+  opacity: 0.5;
+}
+
+.step-item.drag-over {
+  border-color: #c4a87c;
+  box-shadow: 0 0 0 2px rgba(196, 168, 124, 0.3);
+}
+
+.drag-handle {
+  cursor: grab;
+  color: #a09080;
+  font-size: 14px;
+  padding: 2px;
+  user-select: none;
+}
+
+.drag-handle:hover {
+  color: #6a645c;
+}
+
+.step-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.step-title-input {
+  flex: 1;
+  min-width: 0;
   font-weight: 600;
+  font-size: 13px;
+  font-family: inherit;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.step-title-input:hover {
+  background: rgba(255, 255, 255, 0.6);
+  border-color: #e4dccd;
+}
+
+.step-title-input:focus {
+  outline: none;
+  background: #fff;
+  border-color: #c4a87c;
+  box-shadow: 0 0 0 2px rgba(196, 168, 124, 0.25);
+}
+
+.step-delete-btn {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #f5c6c6;
+  border-radius: 4px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.step-delete-btn:hover {
+  background: #fee2e2;
+  border-color: #f87171;
+}
+
+.step-image {
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid #f0dfc5;
+  margin-top: 6px;
 }
 
 .step-meta {

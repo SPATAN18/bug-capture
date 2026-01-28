@@ -178,7 +178,7 @@ async function startRecording(tabIdOverride) {
   return { ok: true };
 }
 
-async function stopRecording() {
+async function stopRecording(titleOverrides) {
   if (!recording) return { ok: true };
   recording = false;
 
@@ -190,7 +190,15 @@ async function stopRecording() {
     }
   }
 
-  const exportSteps = [...steps];
+  // Create export steps with title overrides applied directly
+  const exportSteps = steps.map((step) => {
+    const overrideTitle = titleOverrides?.[String(step.id)];
+    if (overrideTitle) {
+      return { ...step, title: String(overrideTitle) };
+    }
+    return step;
+  });
+
   broadcastState();
 
   recordingTabId = null;
@@ -223,12 +231,165 @@ async function exportHtml(exportSteps) {
   const title = "Bug Capture Guide";
   const listItems = exportSteps
     .map((step, index) => {
-      const safeTitle = step.title.replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      return `\n      <li class="step">\n        <h2>Step ${index + 1}: ${safeTitle}</h2>\n        <p class="meta">${new Date(step.ts).toLocaleString()}</p>\n        <img src="${step.imageDataUrl}" alt="${safeTitle}" />\n      </li>`;
+      const safeTitle = step.title.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      return `
+      <li class="step" draggable="true">
+        <div class="step-header">
+          <span class="drag-handle" title="Drag to reorder">&#9776;</span>
+          <span class="step-number">Step ${index + 1}:</span>
+          <input type="text" class="step-title" value="${safeTitle}" title="Click to edit">
+          <button class="delete-btn" type="button" title="Delete step">&times;</button>
+        </div>
+        <p class="meta">${new Date(step.ts).toLocaleString()}</p>
+        <img src="${step.imageDataUrl}" alt="${safeTitle}">
+      </li>`;
     })
     .join("");
 
-  const html = `<!doctype html>\n<html>\n<head>\n  <meta charset="utf-8" />\n  <meta name="viewport" content="width=device-width, initial-scale=1" />\n  <title>${title}</title>\n  <style>\n    body { font-family: "Source Sans 3", "Segoe UI", sans-serif; margin: 32px; color: #1e1c19; background: #faf7f1; }\n    h1 { margin-bottom: 24px; }\n    ol { padding-left: 20px; display: grid; gap: 24px; }\n    .step { list-style: decimal; background: #fff; border: 1px solid #e4dccd; border-radius: 12px; padding: 16px; }\n    .meta { color: #6a645c; font-size: 12px; margin-top: 4px; }\n    img { width: 100%; max-width: 900px; border-radius: 10px; border: 1px solid #ece3d3; margin-top: 12px; }\n  </style>\n</head>\n<body>\n  <h1>${title}</h1>\n  <ol>${listItems}\n  </ol>\n</body>\n</html>`;
+  const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title}</title>
+  <style>
+    body { font-family: "Source Sans 3", "Segoe UI", sans-serif; margin: 32px; color: #1e1c19; background: #faf7f1; }
+    h1 { margin-bottom: 24px; }
+    ol { padding-left: 20px; display: grid; gap: 24px; list-style: none; counter-reset: step-counter; }
+    .step { background: #fff; border: 1px solid #e4dccd; border-radius: 12px; padding: 16px; cursor: grab; }
+    .step:active { cursor: grabbing; }
+    .step.dragging { opacity: 0.5; }
+    .step.drag-over { border-color: #c4a87c; box-shadow: 0 0 0 2px rgba(196, 168, 124, 0.3); }
+    .step-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .drag-handle { cursor: grab; color: #a09080; font-size: 16px; padding: 4px; user-select: none; }
+    .drag-handle:hover { color: #6a645c; }
+    .step-number { color: #6a645c; font-weight: 600; font-size: 18px; white-space: nowrap; }
+    .step-title {
+      flex: 1;
+      font-size: 18px;
+      font-weight: 600;
+      font-family: inherit;
+      padding: 4px 8px;
+      border: 1px solid #e4dccd;
+      border-radius: 4px;
+      background: #fff;
+      color: #1e1c19;
+    }
+    .step-title:hover { border-color: #c4a87c; }
+    .step-title:focus { outline: none; border-color: #c4a87c; box-shadow: 0 0 0 2px rgba(196, 168, 124, 0.2); }
+    .delete-btn {
+      background: #fee2e2;
+      color: #dc2626;
+      border: 1px solid #fecaca;
+      border-radius: 6px;
+      width: 28px;
+      height: 28px;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .delete-btn:hover { background: #fecaca; border-color: #f87171; }
+    .meta { color: #6a645c; font-size: 12px; margin-bottom: 8px; }
+    img { width: 100%; max-width: 900px; border-radius: 10px; border: 1px solid #ece3d3; }
+    .empty-message { text-align: center; color: #6a645c; padding: 40px; font-style: italic; }
+  </style>
+</head>
+<body>
+  <h1>${title}</h1>
+  <ol id="steps-list">${listItems}
+  </ol>
+  <script>
+    function renumberSteps() {
+      document.querySelectorAll('.step').forEach((step, index) => {
+        const numberSpan = step.querySelector('.step-number');
+        if (numberSpan) numberSpan.textContent = 'Step ' + (index + 1) + ':';
+      });
+    }
+
+    function checkEmpty() {
+      const list = document.getElementById('steps-list');
+      if (list && list.children.length === 0) {
+        list.innerHTML = '<li class="empty-message">All steps have been deleted.</li>';
+      }
+    }
+
+    document.querySelectorAll('.delete-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const step = btn.closest('.step');
+        if (!step) return;
+        if (confirm('Delete this step?')) {
+          step.remove();
+          renumberSteps();
+          checkEmpty();
+        }
+      });
+    });
+
+    document.querySelectorAll('.step-title').forEach(input => {
+      input.addEventListener('change', () => {
+        const step = input.closest('.step');
+        const img = step?.querySelector('img');
+        if (img) img.alt = input.value;
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          input.blur();
+        }
+      });
+    });
+
+    // Drag and drop reordering
+    let draggedItem = null;
+
+    document.querySelectorAll('.step').forEach(step => {
+      step.addEventListener('dragstart', (e) => {
+        draggedItem = step;
+        step.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+      });
+
+      step.addEventListener('dragend', () => {
+        step.classList.remove('dragging');
+        document.querySelectorAll('.step').forEach(s => s.classList.remove('drag-over'));
+        draggedItem = null;
+        renumberSteps();
+      });
+
+      step.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        if (step !== draggedItem) {
+          step.classList.add('drag-over');
+        }
+      });
+
+      step.addEventListener('dragleave', () => {
+        step.classList.remove('drag-over');
+      });
+
+      step.addEventListener('drop', (e) => {
+        e.preventDefault();
+        step.classList.remove('drag-over');
+        if (step !== draggedItem && draggedItem) {
+          const list = document.getElementById('steps-list');
+          const items = Array.from(list.children);
+          const draggedIdx = items.indexOf(draggedItem);
+          const targetIdx = items.indexOf(step);
+          if (draggedIdx < targetIdx) {
+            step.after(draggedItem);
+          } else {
+            step.before(draggedItem);
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>`;
 
   const url = `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
   const filename = `bug-capture-${new Date().toISOString().replace(/[:.]/g, "-")}.html`;
@@ -247,12 +408,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "stop-recording") {
-    stopRecording().then(sendResponse);
+    stopRecording(message.titleOverrides).then(sendResponse);
     return true;
   }
 
   if (message.type === "get-state") {
     sendResponse({ state: getState() });
+    return true;
+  }
+
+  if (message.type === "delete-step") {
+    if (message.stepId != null) {
+      steps = steps.filter((s) => s.id !== message.stepId);
+      broadcastState();
+    }
+    sendResponse({ ok: true });
+    return true;
+  }
+
+  if (message.type === "reorder-steps") {
+    if (Array.isArray(message.order)) {
+      const stepMap = new Map(steps.map(s => [s.id, s]));
+      const reordered = message.order
+        .map(id => stepMap.get(id))
+        .filter(Boolean);
+      if (reordered.length === steps.length) {
+        steps = reordered;
+        broadcastState();
+      }
+    }
+    sendResponse({ ok: true });
     return true;
   }
 
